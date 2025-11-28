@@ -58,7 +58,7 @@ Respond ONLY in valid JSON with this exact structure:
         Authorization: `Bearer ${process.env.NEBIUS_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "meta-llama/Meta-Llama-3.1-70B-Instruct",
+        model: "meta-llama/Llama-3.3-70B-Instruct",
         messages: [
           {
             role: "user",
