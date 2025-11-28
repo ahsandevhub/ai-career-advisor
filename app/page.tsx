@@ -1,65 +1,186 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { motion } from "framer-motion";
+import { useState } from "react";
+
+import { CareerTabs } from "@/components/ai/career-tabs";
+import { QuestionCarousel } from "@/components/ai/question-carousel";
+import { Answers, CareerResponse } from "@/lib/ai-types";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
+import { Progress } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
+
+const defaultAnswers: Answers = {
+  interests: "",
+  strengths: "",
+  cgpa: "",
+  favoriteSubjects: "",
+  longTermGoal: "",
+};
+
+export default function HomePage() {
+  const [answers, setAnswers] = useState<Answers>(defaultAnswers);
+  const [result, setResult] = useState<CareerResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const completion =
+    Object.values(answers).filter((v) => v.trim().length > 0).length /
+    Object.keys(answers).length;
+
+  async function analyzeCareers() {
+    setDialogOpen(false);
+    setLoading(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const res = await fetch("/api/analyze-career", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Something went wrong");
+      }
+      setResult(data as CareerResponse);
+    } catch (err: any) {
+      setError(err.message || "Request failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <>
+      <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-6xl space-y-8">
+          {/* Header */}
+          <header className="space-y-4 text-center">
+            <motion.h1
+              className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+              AI Career Path Advisor
+            </motion.h1>
+            <p className="text-sm text-slate-600 max-w-2xl mx-auto">
+              Answer a few cards about your interests, strengths and goals, then
+              let AI suggest career paths, skills to learn and learning
+              resources – tailored just for you.
+            </p>
+
+            {/* Progress + HoverCard */}
+            <div className="mx-auto flex max-w-md flex-col gap-2">
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>Profile completeness</span>
+                <HoverCard>
+                  <HoverCardTrigger asChild>
+                    <button className="text-sky-600 underline-offset-2 hover:underline">
+                      How is this calculated?
+                    </button>
+                  </HoverCardTrigger>
+                  <HoverCardContent className="w-64 text-xs">
+                    We look at how many of the five fields you&apos;ve filled:
+                    interests, strengths, academics, favourite subjects and
+                    long-term goal. More detail usually leads to better
+                    recommendations.
+                  </HoverCardContent>
+                </HoverCard>
+              </div>
+              <Progress value={completion * 100} />
+            </div>
+          </header>
+
+          {/* Layout */}
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start">
+            <QuestionCarousel
+              answers={answers}
+              setAnswers={setAnswers}
+              loading={loading}
+              onRequestAnalyze={() => setDialogOpen(true)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            <div className="space-y-3">
+              <CareerTabs result={result} />
+
+              {loading && (
+                <div className="flex items-center justify-center gap-2 text-xs text-slate-600">
+                  <Spinner />
+                  <span>Analyzing your profile and generating paths…</span>
+                </div>
+              )}
+
+              {error && (
+                <p className="text-xs text-red-500">
+                  {error} – please try again.
+                </p>
+              )}
+
+              {!loading && !result && !error && (
+                <p className="text-xs text-slate-500">
+                  You can tweak your answers anytime and request new
+                  suggestions.
+                </p>
+              )}
+
+              {/* Reset button */}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full text-xs"
+                onClick={() => {
+                  setAnswers(defaultAnswers);
+                  setResult(null);
+                  setError(null);
+                }}
+              >
+                Reset form
+              </Button>
+            </div>
+          </div>
         </div>
       </main>
-    </div>
+
+      {/* Alert Dialog confirm */}
+      <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send your answers to AI?</AlertDialogTitle>
+            <AlertDialogDescription>
+              We&apos;ll summarize your answers and send them to the AI model
+              using the Nebius API. The response will include suggested careers,
+              skills and learning resources. You can always edit and ask again
+              later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={loading} onClick={analyzeCareers}>
+              {loading ? "Analyzing..." : "Yes, analyze my profile"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
